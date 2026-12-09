@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestão de Tempos – Robôs de Solda</title>
+<style>
+  :root{
+    --bg:#0f1419; --painel:#182029; --painel2:#1f2933; --borda:#2c3946;
+    --texto:#e6edf3; --sub:#8b9aa8; --prod:#22c55e; --prod-esc:#14532d;
+    --parada:#ef4444; --parada-esc:#5b1717; --alerta:#f59e0b; --azul:#3b82f6;
+    --raio:12px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--texto);min-height:100vh}
+  button{font-family:inherit;cursor:pointer}
+  input,textarea,select{font-family:inherit;font-size:15px;background:var(--bg);color:var(--texto);border:1px solid var(--borda);border-radius:8px;padding:10px;width:100%}
+  textarea{resize:vertical;min-height:54px}
+  input:focus,textarea:focus,select:focus{outline:2px solid var(--azul);border-color:transparent}
+  [hidden]{display:none!important}
+
+  /* ---------- Tela de escolha ---------- */
+  #telaEscolha{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:24px;text-align:center}
+  #telaEscolha h1{margin:0;font-size:28px}
+  #telaEscolha p{margin:0;color:var(--sub)}
+  .escolhas{display:flex;gap:20px;flex-wrap:wrap;justify-content:center}
+  .btn-fab{width:240px;padding:32px 20px;border-radius:16px;border:2px solid var(--borda);background:var(--painel);color:var(--texto);transition:.15s}
+  .btn-fab:hover{border-color:var(--azul);transform:translateY(-2px)}
+  .btn-fab strong{display:block;font-size:40px;margin-bottom:6px}
+  .btn-fab span{color:var(--sub);font-size:15px}
+
+  /* ---------- Cabeçalho ---------- */
+  header{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 22px;background:var(--painel);border-bottom:1px solid var(--borda)}
+  header h1{margin:0;font-size:20px}
+  header .dir{display:flex;align-items:center;gap:14px}
+  .conexao{font-size:13px;color:var(--sub);display:flex;align-items:center;gap:6px}
+  .conexao i{width:10px;height:10px;border-radius:50%;background:var(--parada);display:inline-block}
+  .conexao.on i{background:var(--prod)}
+  .relogio{font-variant-numeric:tabular-nums;color:var(--sub)}
+  .btn-sec{background:transparent;border:1px solid var(--borda);color:var(--texto);padding:8px 14px;border-radius:8px}
+  .btn-sec:hover{border-color:var(--azul)}
+
+  main{padding:22px;max-width:1400px;margin:0 auto}
+  .grade-robos{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:20px}
+
+  /* ---------- Card do robô ---------- */
+  .robo{background:var(--painel);border:2px solid var(--borda);border-radius:var(--raio);padding:18px;display:flex;flex-direction:column;gap:16px}
+  .robo.st-producao{border-color:var(--prod)}
+  .robo.st-parada{border-color:var(--parada)}
+  .robo-topo{display:flex;justify-content:space-between;align-items:center}
+  .robo-topo h2{margin:0;font-size:24px;letter-spacing:1px}
+  .badge{padding:6px 12px;border-radius:999px;font-size:13px;font-weight:700;background:var(--painel2);color:var(--sub)}
+  .badge.producao{background:var(--prod-esc);color:#bbf7d0}
+  .badge.parada{background:var(--parada-esc);color:#fecaca}
+  .status-box{border-radius:10px;padding:16px;text-align:center;background:var(--painel2)}
+  .st-producao .status-box{background:linear-gradient(180deg,#123d24,#0f2a1a)}
+  .st-parada .status-box{background:linear-gradient(180deg,#4a1616,#2d1010)}
+  .timer{font-size:46px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:2px}
+  .status-info{margin-top:6px;color:#d0d7de;font-size:15px;line-height:1.45}
+  .status-info small{color:var(--sub)}
+  .bloco{background:var(--painel2);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px}
+  .bloco h3{margin:0;font-size:14px;text-transform:uppercase;letter-spacing:1px;color:var(--sub)}
+  .motivos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .motivo{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid var(--borda);border-radius:8px;background:var(--bg);font-size:14px;cursor:pointer;user-select:none}
+  .motivo input{width:auto;accent-color:var(--parada)}
+  .motivo:has(input:checked){border-color:var(--parada);background:#2a1212}
+  .motivo.ativo{box-shadow:inset 0 0 0 2px var(--alerta)}
+  .btn{border:none;border-radius:10px;padding:14px;font-size:16px;font-weight:800;letter-spacing:.5px;color:#fff;transition:.15s}
+  .btn:disabled{opacity:.5;cursor:wait}
+  .btn-parada{background:var(--parada)}
+  .btn-parada:hover:not(:disabled){background:#dc2626}
+  .btn-prod{background:var(--prod);color:#052e16;font-size:20px;padding:16px}
+  .btn-prod:hover:not(:disabled){background:#16a34a}
+  .btn-link{background:none;border:none;color:var(--sub);font-size:13px;text-decoration:underline;align-self:center}
+  .btn-link:hover{color:var(--texto)}
+
+  /* ---------- Histórico / resumo ---------- */
+  .secao{margin-top:28px;background:var(--painel);border:1px solid var(--borda);border-radius:var(--raio);padding:18px}
+  .secao h2{margin:0 0 14px;font-size:18px}
+  .filtros{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:16px}
+  .filtros label{font-size:12px;color:var(--sub);display:flex;flex-direction:column;gap:4px}
+  .filtros input,.filtros select{width:auto;min-width:160px}
+  .resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:18px}
+  .res-card{background:var(--painel2);border-radius:10px;padding:14px}
+  .res-card h4{margin:0 0 10px;font-size:16px}
+  .res-linha{display:flex;justify-content:space-between;font-size:14px;padding:3px 0;font-variant-numeric:tabular-nums}
+  .res-linha.prod{color:#86efac;font-weight:700}
+  .res-linha.par{color:#fca5a5;font-weight:700}
+  .res-linha.sub{color:var(--sub);padding-left:12px}
+  .barra{height:10px;background:var(--parada-esc);border-radius:6px;overflow:hidden;margin:8px 0}
+  .barra div{height:100%;background:var(--prod)}
+  .tabela-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:9px 10px;border-bottom:1px solid var(--borda);text-align:left;vertical-align:top}
+  th{color:var(--sub);font-weight:600;font-size:12px;text-transform:uppercase}
+  td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .tag{padding:3px 8px;border-radius:6px;font-size:12px;font-weight:700;white-space:nowrap}
+  .tag.producao{background:var(--prod-esc);color:#bbf7d0}
+  .tag.parada{background:var(--parada-esc);color:#fecaca}
+  .vazio{color:var(--sub);text-align:center;padding:20px}
+
+  #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#111827;border:1px solid var(--borda);padding:12px 18px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:.25s;z-index:20;max-width:90vw}
+  #toast.show{opacity:1}
+  #toast.erro{border-color:var(--parada);color:#fecaca}
+
+  @media (max-width:480px){
+    .grade-robos{grid-template-columns:1fr}
+    .motivos{grid-template-columns:1fr}
+    .timer{font-size:38px}
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== Tela de escolha da fábrica (sem login) ===== -->
+<section id="telaEscolha">
+  <div>
+    <h1>⚙️ Gestão de Tempos – Robôs de Solda</h1>
+    <p>Selecione a sua fábrica</p>
+  </div>
+  <div class="escolhas">
+    <button class="btn-fab" data-fab="F1"><strong>F1</strong><span>Fábrica 1 · ROB01 e ROB03</span></button>
+    <button class="btn-fab" data-fab="F2"><strong>F2</strong><span>Fábrica 2 · ROB02</span></button>
+  </div>
+</section>
+
+<!-- ===== Aplicação ===== -->
+<div id="app" hidden>
+  <header>
+    <h1 id="tituloFab">Fábrica</h1>
+    <div class="dir">
+      <span class="relogio" id="relogio">--:--:--</span>
+      <span class="conexao" id="conexao"><i></i><span>Conectando…</span></span>
+      <button class="btn-sec" id="btnTrocar">Trocar fábrica</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="grade-robos" id="gradeRobos"></div>
+
+    <section class="secao">
+      <h2>📊 Resumo e histórico</h2>
+      <div class="filtros">
+        <label>Data <input type="date" id="filtroDia"></label>
+        <label>Robô <select id="filtroRobo"></select></label>
+        <button class="btn-sec" id="btnHoje">Hoje</button>
+        <button class="btn-sec" id="btnCsv">⬇ Exportar CSV</button>
+      </div>
+      <div class="resumo" id="resumo"></div>
+      <div class="tabela-wrap">
+        <table>
+          <thead><tr><th>Robô</th><th>Status</th><th>Programa</th><th>Observação</th><th>Início</th><th>Fim</th><th>Duração</th></tr></thead>
+          <tbody id="tbodyHist"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="toast"></div>
+
+<script type="module">
+/* =====================================================================
+   FIREBASE
+   ===================================================================== */
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import {
+  getDatabase, ref, onValue, update, push, query, orderByChild, equalTo
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyD4obkxwUfhJswoeDa4LB1u_GcKw3Yx1XU",
+  authDomain: "robo-solda.firebaseapp.com",
+  databaseURL: "https://robo-solda-default-rtdb.firebaseio.com",
+  projectId: "robo-solda",
+  storageBucket: "robo-solda.firebasestorage.app",
+  messagingSenderId: "375037684025",
+  appId: "1:375037684025:web:d6b73f09d76559587020e8",
+  measurementId: "G-2J78G9K4RV"
+};
+
+const app = initializeApp(firebaseConfig);
+const db  = getDatabase(app);
+
+// Analytics é opcional: não quebra o sistema se não for suportado (ex.: arquivo aberto localmente)
+import("https://www.gstatic.com/firebasejs/13.4.0/firebase-analytics.js")
+  .then(m => m.isSupported().then(ok => { if (ok) m.getAnalytics(app); }))
+  .catch(() => {});
+
+/* =====================================================================
+   ESTRUTURA DO BANCO (Realtime Database)
+   ---------------------------------------------------------------------
+   fabricas/
+     F1/
+       robos/
+         ROB01/estado  -> { tipo:"producao"|"parada", motivo, programa, observacao, inicio }
+         ROB03/estado
+       historico/
+         {idAutomatico} -> { robo, tipo, motivo, motivoLabel, programa, observacao,
+                             inicio, fim, duracaoMs, dia:"AAAA-MM-DD" }
+     F2/
+       robos/ROB02/estado
+       historico/{idAutomatico}
+   Cada fábrica só lê/grava dentro do próprio nó, então os dados nunca se misturam.
+   ===================================================================== */
+
+const FABRICAS = {
+  F1: { nome: "Fábrica 1", robos: ["ROB01", "ROB03"] },
+  F2: { nome: "Fábrica 2", robos: ["ROB02"] }
+};
+
+const MOTIVOS = [
+  { id: "criando_programa",  label: "Criando programa" },
+  { id: "editando_programa", label: "Editando programa" },
+  { id: "falta_pecas",       label: "Parado por falta de peças" },
+  { id: "troca_gabarito",    label: "Troca de gabarito" },
+  { id: "sem_operador",      label: "Robô sem operador" },
+  { id: "falha_robo",        label: "Falha no robô" },
+  { id: "manutencao",        label: "Manutenção" }
+];
+const labelMotivo = id => (MOTIVOS.find(m => m.id === id) || {}).label || id || "—";
+
+/* =====================================================================
+   ESTADO LOCAL
+   ===================================================================== */
+let fab = null;            // "F1" | "F2"
+let estados = {};          // { ROB01: {...}, ... }
+let historicoDia = [];
+let unsubs = [];
+let unsubHist = null;
+let offsetServidor = 0;    // diferença entre relógio local e servidor
+
+const $ = s => document.querySelector(s);
+const agora = () => Date.now() + offsetServidor;
+
+onValue(ref(db, ".info/serverTimeOffset"), s => { offsetServidor = s.val() || 0; });
+onValue(ref(db, ".info/connected"), s => {
+  const on = s.val() === true;
+  $("#conexao").classList.toggle("on", on);
+  $("#conexao span").textContent = on ? "Online" : "Offline (salvará ao reconectar)";
+});
+
+/* =====================================================================
+   UTILITÁRIOS
+   ===================================================================== */
+const pad = n => String(n).padStart(2, "0");
+function fmtDur(ms) {
+  ms = Math.max(0, ms || 0);
+  const t = Math.floor(ms / 1000);
+  return `${pad(Math.floor(t / 3600))}:${pad(Math.floor(t % 3600 / 60))}:${pad(t % 60)}`;
+}
+const fmtHora = ts => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+const diaStr = ts => { const d = new Date(ts); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+let toastTimer;
+function toast(msg, erro = false) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.classList.toggle("erro", erro);
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 3200);
+}
+
+function lsGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
+function lsSet(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} }
+
+/* =====================================================================
+   NAVEGAÇÃO ENTRE FÁBRICAS
+   ===================================================================== */
+document.querySelectorAll(".btn-fab").forEach(b => b.addEventListener("click", () => entrar(b.dataset.fab)));
+$("#btnTrocar").addEventListener("click", sair);
+
+function limparAssinaturas() {
+  unsubs.forEach(u => u());
+  unsubs = [];
+  if (unsubHist) { unsubHist(); unsubHist = null; }
+}
+
+function entrar(f) {
+  if (!FABRICAS[f]) return;
+  limparAssinaturas();
+  fab = f;
+  estados = {};
+  historicoDia = [];
+  lsSet("fabricaSelecionada", f);
+
+  $("#telaEscolha").hidden = true;
+  $("#app").hidden = false;
+  $("#tituloFab").textContent = `${f} · ${FABRICAS[f].nome}`;
+  document.title = `${f} – Robôs de Solda`;
+
+  const grade = $("#gradeRobos");
+  grade.innerHTML = "";
+  FABRICAS[f].robos.forEach(r => {
+    grade.appendChild(criarCard(r));
+    unsubs.push(onValue(ref(db, `fabricas/${f}/robos/${r}/estado`), s => {
+      estados[r] = s.val();
+      atualizarCard(r);
+      renderResumo();
+    }, e => toast("Erro ao ler estado: " + e.message, true)));
+  });
+
+  const sel = $("#filtroRobo");
+  sel.innerHTML = `<option value="">Todos</option>` + FABRICAS[f].robos.map(r => `<option>${r}</option>`).join("");
+  $("#filtroDia").value = diaStr(agora());
+  carregarHistorico();
+}
+
+function sair() {
+  limparAssinaturas();
+  fab = null;
+  lsSet("fabricaSelecionada", null);
+  $("#app").hidden = true;
+  $("#telaEscolha").hidden = false;
+  document.title = "Gestão de Tempos – Robôs de Solda";
+}
+
+/* =====================================================================
+   CARD DO ROBÔ
+   ===================================================================== */
+function criarCard(r) {
+  const el = document.createElement("article");
+  el.className = "robo";
+  el.id = "card-" + r;
+  el.innerHTML = `
+    <div class="robo-topo">
+      <h2>${r}</h2>
+      <span class="badge" data-badge>SEM REGISTRO</span>
+    </div>
+    <div class="status-box">
+      <div class="timer" data-timer>00:00:00</div>
+      <div class="status-info" data-info>Nenhum apontamento ativo</div>
+    </div>
+
+    <div class="bloco">
+      <h3>Motivo de parada (escolha um)</h3>
+      <div class="motivos">
+        ${MOTIVOS.map(m => `
+          <label class="motivo" data-mot="${m.id}">
+            <input type="radio" name="mot-${r}" value="${m.id}"><span>${m.label}</span>
+          </label>`).join("")}
+      </div>
+      <textarea data-obs-parada placeholder="Observação da parada (opcional)"></textarea>
+      <button class="btn btn-parada" data-act="parada">⏸ REGISTRAR PARADA</button>
+    </div>
+
+    <div class="bloco">
+      <h3>Produção</h3>
+      <input data-programa placeholder="Programa que o robô está fazendo (ex.: P-1234)">
+      <textarea data-obs-prod placeholder="Observação da produção (opcional)"></textarea>
+      <button class="btn btn-prod" data-act="producao">▶ PRODUÇÃO</button>
+    </div>
+
+    <button class="btn-link" data-act="encerrar">⏹ Encerrar apontamento (fim de turno)</button>
+  `;
+
+  el.querySelector('[data-act="parada"]').addEventListener("click", () => acaoParada(r, el));
+  el.querySelector('[data-act="producao"]').addEventListener("click", () => acaoProducao(r, el));
+  el.querySelector('[data-act="encerrar"]').addEventListener("click", () => acaoEncerrar(r));
+  return el;
+}
+
+function atualizarCard(r) {
+  const el = document.getElementById("card-" + r);
+  if (!el) return;
+  const st = estados[r];
+  const badge = el.querySelector("[data-badge]");
+  const info = el.querySelector("[data-info]");
+
+  el.classList.remove("st-producao", "st-parada");
+  badge.className = "badge";
+  el.querySelectorAll(".motivo").forEach(m => m.classList.remove("ativo"));
+
+  if (!st || !st.tipo) {
+    badge.textContent = "SEM REGISTRO";
+    info.innerHTML = "Nenhum apontamento ativo";
+    el.querySelector("[data-timer]").textContent = "00:00:00";
+    return;
+  }
+
+  el.classList.add("st-" + st.tipo);
+  badge.classList.add(st.tipo);
+
+  if (st.tipo === "producao") {
+    badge.textContent = "EM PRODUÇÃO";
+    info.innerHTML = `Programa: <b>${esc(st.programa || "—")}</b>`;
+    const inp = el.querySelector("[data-programa]");
+    if (!inp.value && document.activeElement !== inp) inp.value = st.programa || "";
+  } else {
+    badge.textContent = "PARADO";
+    info.innerHTML = `<b>${esc(labelMotivo(st.motivo))}</b>`;
+    const m = el.querySelector(`.motivo[data-mot="${st.motivo}"]`);
+    if (m) m.classList.add("ativo");
+  }
+  info.innerHTML += `<br><small>Desde ${fmtHora(st.inicio)}${st.observacao ? " · " + esc(st.observacao) : ""}</small>`;
+  el.querySelector("[data-timer]").textContent = fmtDur(agora() - st.inicio);
+}
+
+/* =====================================================================
+   AÇÕES
+   ===================================================================== */
+async function acaoParada(r, el) {
+  const sel = el.querySelector(`input[name="mot-${r}"]:checked`);
+  if (!sel) return toast("Escolha um motivo de parada.", true);
+  const atual = estados[r];
+  if (atual && atual.tipo === "parada" && atual.motivo === sel.value)
+    return toast(`${r} já está parado por "${labelMotivo(sel.value)}".`, true);
+
+  const obsEl = el.querySelector("[data-obs-parada]");
+  const ok = await mudarEstado(r, { tipo: "parada", motivo: sel.value, observacao: obsEl.value.trim() }, el);
+  if (ok) {
+    obsEl.value = "";
+    sel.checked = false;
+    toast(`${r}: parada "${labelMotivo(sel.value)}" iniciada.`);
+  }
+}
+
+async function acaoProducao(r, el) {
+  const progEl = el.querySelector("[data-programa]");
+  const obsEl = el.querySelector("[data-obs-prod]");
+  const programa = progEl.value.trim();
+  if (!programa) { progEl.focus(); return toast("Informe qual programa o robô está fazendo.", true); }
+
+  const atual = estados[r];
+  if (atual && atual.tipo === "producao" && atual.programa === programa)
+    return toast(`${r} já está em produção com o programa ${programa}.`, true);
+
+  const ok = await mudarEstado(r, { tipo: "producao", programa, observacao: obsEl.value.trim() }, el);
+  if (ok) {
+    obsEl.value = "";
+    el.querySelectorAll(`input[name="mot-${r}"]`).forEach(i => i.checked = false);
+    toast(atual && atual.tipo === "parada"
+      ? `${r}: parada salva (${fmtDur(agora() - atual.inicio)}). Robô em produção.`
+      : `${r}: em produção.`);
+  }
+}
+
+async function acaoEncerrar(r) {
+  const atual = estados[r];
+  if (!atual || !atual.tipo) return toast(`${r} não tem apontamento ativo.`, true);
+  if (!confirm(`Encerrar o apontamento atual do ${r}? O tempo será salvo e o cronômetro zerado.`)) return;
+  const ok = await mudarEstado(r, null, document.getElementById("card-" + r));
+  if (ok) toast(`${r}: apontamento encerrado e salvo.`);
+}
+
+/**
+ * Fecha o apontamento atual (salva no histórico com duração) e inicia o novo,
+ * tudo numa única gravação atômica.
+ */
+async function mudarEstado(r, novo, el) {
+  if (!fab) return false;
+  const base = `fabricas/${fab}`;
+  const t = agora();
+  const atual = estados[r];
+  const updates = {};
+
+  if (atual && atual.tipo && atual.inicio) {
+    const id = push(ref(db, `${base}/historico`)).key;
+    updates[`historico/${id}`] = {
+      robo: r,
+      tipo: atual.tipo,
+      motivo: atual.tipo === "parada" ? (atual.motivo || null) : null,
+      motivoLabel: atual.tipo === "parada" ? labelMotivo(atual.motivo) : "Produção",
+      programa: atual.programa || null,
+      observacao: atual.observacao || null,
+      inicio: atual.inicio,
+      fim: t,
+      duracaoMs: Math.max(0, t - atual.inicio),
+      dia: diaStr(atual.inicio)
+    };
+  }
+
+  updates[`robos/${r}/estado`] = novo ? {
+    tipo: novo.tipo,
+    motivo: novo.motivo || null,
+    programa: novo.programa || null,
+    observacao: novo.observacao || null,
+    inicio: t
+  } : null;
+
+  const botoes = el ? el.querySelectorAll("button") : [];
+  botoes.forEach(b => b.disabled = true);
+  try {
+    await update(ref(db, base), updates);
+    return true;
+  } catch (e) {
+    toast("Erro ao salvar: " + e.message, true);
+    return false;
+  } finally {
+    botoes.forEach(b => b.disabled = false);
+  }
+}
+
+/* =====================================================================
+   HISTÓRICO E RESUMO
+   ===================================================================== */
+$("#filtroDia").addEventListener("change", carregarHistorico);
+$("#filtroRobo").addEventListener("change", () => { renderHistorico(); renderResumo(); });
+$("#btnHoje").addEventListener("click", () => { $("#filtroDia").value = diaStr(agora()); carregarHistorico(); });
+$("#btnCsv").addEventListener("click", exportarCsv);
+
+function carregarHistorico() {
+  if (!fab) return;
+  if (unsubHist) unsubHist();
+  const dia = $("#filtroDia").value || diaStr(agora());
+  const q = query(ref(db, `fabricas/${fab}/historico`), orderByChild("dia"), equalTo(dia));
+  unsubHist = onValue(q, snap => {
+    const arr = [];
+    snap.forEach(c => { arr.push({ id: c.key, ...c.val() }); });
+    arr.sort((a, b) => b.inicio - a.inicio);
+    historicoDia = arr;
+    renderHistorico();
+    renderResumo();
+  }, e => toast("Erro ao ler histórico: " + e.message, true));
+}
+
+function registrosFiltrados() {
+  const robo = $("#filtroRobo").value;
+  return historicoDia.filter(h => !robo || h.robo === robo);
+}
+
+function renderHistorico() {
+  const linhas = registrosFiltrados();
+  const tb = $("#tbodyHist");
+  if (!linhas.length) {
+    tb.innerHTML = `<tr><td colspan="7" class="vazio">Nenhum registro finalizado nesta data.</td></tr>`;
+    return;
+  }
+  tb.innerHTML = linhas.map(h => `
+    <tr>
+      <td><b>${esc(h.robo)}</b></td>
+      <td><span class="tag ${h.tipo}">${esc(h.tipo === "producao" ? "Produção" : h.motivoLabel || labelMotivo(h.motivo))}</span></td>
+      <td>${esc(h.programa || "—")}</td>
+      <td>${esc(h.observacao || "")}</td>
+      <td class="num">${fmtHora(h.inicio)}</td>
+      <td class="num">${fmtHora(h.fim)}</td>
+      <td class="num"><b>${fmtDur(h.duracaoMs)}</b></td>
+    </tr>`).join("");
+}
+
+function renderResumo() {
+  if (!fab) return;
+  const dia = $("#filtroDia").value;
+  const filtro = $("#filtroRobo").value;
+  const robos = FABRICAS[fab].robos.filter(r => !filtro || r === filtro);
+  const t = agora();
+
+  $("#resumo").innerHTML = robos.map(r => {
+    let prod = 0, par = 0;
+    const porMotivo = {};
+    const soma = (tipo, motivo, ms) => {
+      if (tipo === "producao") prod += ms;
+      else { par += ms; porMotivo[motivo] = (porMotivo[motivo] || 0) + ms; }
+    };
+    historicoDia.filter(h => h.robo === r).forEach(h => soma(h.tipo, h.motivo, h.duracaoMs || 0));
+
+    // inclui o apontamento em andamento, se começou nesta data
+    const st = estados[r];
+    const emAndamento = st && st.tipo && diaStr(st.inicio) === dia;
+    if (emAndamento) soma(st.tipo, st.motivo, t - st.inicio);
+
+    const total = prod + par;
+    const disp = total ? Math.round(prod / total * 100) : 0;
+    const motivosHtml = Object.entries(porMotivo)
+      .sort((a, b) => b[1] - a[1])
+      .map(([m, ms]) => `<div class="res-linha sub"><span>${esc(labelMotivo(m))}</span><span>${fmtDur(ms)}</span></div>`)
+      .join("");
+
+    return `
+      <div class="res-card">
+        <h4>${r} ${emAndamento ? '<small style="color:var(--sub);font-weight:400">(inclui tempo em andamento)</small>' : ""}</h4>
+        <div class="res-linha prod"><span>Produção</span><span>${fmtDur(prod)}</span></div>
+        <div class="res-linha par"><span>Parado</span><span>${fmtDur(par)}</span></div>
+        ${motivosHtml}
+        <div class="barra"><div style="width:${disp}%"></div></div>
+        <div class="res-linha"><span>Disponibilidade (produção ÷ total)</span><span><b>${disp}%</b></span></div>
+      </div>`;
+  }).join("");
+}
+
+function exportarCsv() {
+  const linhas = registrosFiltrados();
+  if (!linhas.length) return toast("Não há registros para exportar.", true);
+  const cab = ["Fábrica", "Robô", "Tipo", "Motivo", "Programa", "Observação", "Data", "Início", "Fim", "Duração", "Duração (min)"];
+  const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const corpo = linhas.slice().reverse().map(h => [
+    fab, h.robo, h.tipo === "producao" ? "Produção" : "Parada",
+    h.tipo === "producao" ? "" : (h.motivoLabel || labelMotivo(h.motivo)),
+    h.programa || "", h.observacao || "", h.dia,
+    fmtHora(h.inicio), fmtHora(h.fim), fmtDur(h.duracaoMs),
+    ((h.duracaoMs || 0) / 60000).toFixed(1).replace(".", ",")
+  ].map(q).join(";"));
+  const blob = new Blob(["﻿" + [cab.map(q).join(";"), ...corpo].join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `historico_${fab}_${$("#filtroDia").value}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* =====================================================================
+   RELÓGIO / CRONÔMETROS (1 s)
+   ===================================================================== */
+setInterval(() => {
+  $("#relogio").textContent = fmtHora(agora());
+  if (!fab) return;
+  FABRICAS[fab].robos.forEach(r => {
+    const st = estados[r];
+    const el = document.getElementById("card-" + r);
+    if (el && st && st.inicio) el.querySelector("[data-timer]").textContent = fmtDur(agora() - st.inicio);
+  });
+  renderResumo();
+}, 1000);
+
+/* =====================================================================
+   INÍCIO: reabre a última fábrica usada neste aparelho
+   ===================================================================== */
+const ultima = lsGet("fabricaSelecionada");
+if (ultima && FABRICAS[ultima]) entrar(ultima);
+</script>
+</body>
+</html>
